@@ -1,0 +1,256 @@
+-- =P
+
+local anti = {}
+
+local function checkDebugger()
+    local hasDebug = pcall(function()
+        return debug.info(1, "s")
+    end)
+    
+    local startTime = os.clock()
+    local dummy = 0
+    for i = 1, 100000 do dummy = dummy + i end
+    local elapsed = os.clock() - startTime
+    
+    if elapsed > 0.15 then
+        return false
+    end
+    
+    local success, err = pcall(function()
+        local mt = getmetatable(game)
+        if mt and type(mt.__index) == "function" then
+            return false
+        end
+    end)
+    
+    return true
+end
+
+local function checkEnvironment()
+    local suspicious = false
+    
+    local fenv = getfenv()
+    if fenv then
+        if rawget(fenv, "require") and type(rawget(fenv, "require")) ~= "function" then
+            suspicious = true
+        end
+        
+        if rawget(fenv, "game") and rawget(fenv, "HttpGet") then
+            suspicious = true
+        end
+    end
+    
+    local stack = debug.traceback()
+    if stack:find("luarmor") or stack:find("25ms") or stack:find("dumper") then
+        suspicious = true
+    end
+    
+    local checkVars = {"_25ms", "__25ms", "LRMPath", "_G_DUMP"}
+    for _, var in pairs(checkVars) do
+        if rawget(_G, var) or rawget(getfenv(), var) then
+            suspicious = true
+        end
+    end
+    
+    return not suspicious
+end
+
+local stringEncrypt = {
+    _key = 0x2F,
+    
+    encrypt = function(self, str)
+        local result = ""
+        for i = 1, #str do
+            result = result .. string.char(string.byte(str, i) ~ self._key)
+        end
+        return result
+    end,
+    
+    decrypt = function(self, str)
+        return self:encrypt(str)
+    end,
+    
+    getKey = function(self)
+        self._key = (self._key + 17) % 255
+        return self._key
+    end
+}
+
+local function generateChecksum(code)
+    local sum = 0
+    for i = 1, #code do
+        sum = (sum + string.byte(code, i)) * 0x101
+        sum = sum % 0xFFFFFF
+    end
+    return sum
+end
+
+local protectedChunks = {}
+
+function anti.protect(func, key)
+    local expectedHash = generateChecksum(debug.info(func, "s") or "")
+    
+    return function(...)
+        if not checkDebugger() then
+            error("Debugger detected! Execution aborted.")
+        end
+        
+        if not checkEnvironment() then
+            return nil, "Suspicious environment detected"
+        end
+        
+        local currentHash = generateChecksum(debug.info(func, "s") or "")
+        if currentHash ~= expectedHash then
+            error("Code has been tampered with!")
+        end
+        
+        return func(...)
+    end
+end
+
+local honeypot = {
+    triggers = {},
+    
+    createTrap = function(name)
+        return function(...)
+            local trace = debug.traceback()
+            warn("[TRAP] " .. name .. " accessed at: " .. trace)
+            
+            if trace:find("dump") or trace:find("deobf") then
+                while true do
+                    task.wait()
+                end
+            end
+            
+            return nil, "Access denied"
+        end
+    end
+}
+
+for _, trapName in pairs({"dump", "deobfuscate", "getScript", "getRawCode"}) do
+    _G[trapName] = honeypot.createTrap(trapName)
+end
+
+local selfDefense = {
+    active = true,
+    
+    checkValidCall = function(level)
+        local info = debug.info(level or 3, "s")
+        if info and (info:find("loadstring") or info:find("pcall") and not info:find("protected")) then
+            selfDefense.active = false
+            error("Invalid execution context", 0)
+        end
+        return true
+    end,
+    
+    validateStack = function()
+        local depth = 0
+        while debug.info(depth + 1) do
+            depth = depth + 1
+            if depth > 50 then
+                return false
+            end
+        end
+        return true
+    end
+}
+
+local expiry = {
+    setTime = nil,
+    
+    init = function(hours)
+        expiry.setTime = os.time() + (hours * 3600)
+    end,
+    
+    check = function()
+        if expiry.setTime and os.time() > expiry.setTime then
+            error("Script has expired")
+        end
+        return true
+    end
+}
+
+local function hideCode(code)
+    local chunks = {}
+    local chunkSize = math.floor(#code / 5)
+    
+    for i = 1, #code, chunkSize do
+        table.insert(chunks, string.sub(code, i, i + chunkSize - 1))
+    end
+    
+    for i = 1, #chunks do
+        chunks[i] = stringEncrypt:encrypt(chunks[i])
+    end
+    
+    return table.concat(chunks, "")
+end
+
+function anti.run(scriptFunc, expireHours)
+    if expireHours then
+        expiry.init(expireHours)
+    end
+    
+    local protected = anti.protect(function()
+        expiry.check()
+        selfDefense.checkValidCall(2)
+        selfDefense.validateStack()
+        return scriptFunc()
+    end)
+    
+    return protected()
+end
+
+function anti.protectString(code, expireHours)
+    local hidden = hideCode(code)
+    
+    local loader = anti.protect(function()
+        expiry.check()
+        selfDefense.checkValidCall(2)
+        
+        local decrypted = ""
+        for i = 1, #hidden, math.floor(#hidden / 5) do
+            local chunk = string.sub(hidden, i, i + math.floor(#hidden / 5) - 1)
+            decrypted = decrypted .. stringEncrypt:decrypt(chunk)
+        end
+        
+        local func = loadstring(decrypted)
+        return func()
+    end)
+    
+    if expireHours then
+        expiry.init(expireHours)
+    end
+    
+    return loader
+end
+
+function anti.addTrap(name)
+    _G[name] = honeypot.createTrap(name)
+end
+
+function anti.setExpiry(hours)
+    expiry.init(hours)
+end
+
+function anti.isProtected()
+    return checkEnvironment() and checkDebugger()
+end
+
+_G._ANTI = anti
+
+local function autoInit()
+    local protectedAPI = anti.protect(function()
+        return {
+            version = "2.0.0",
+            status = anti.isProtected(),
+            uptime = os.time()
+        }
+    end)
+    
+    return protectedAPI()
+end
+
+autoInit()
+
+-- Here your code.
+end)
