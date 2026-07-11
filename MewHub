@@ -1,0 +1,695 @@
+-- Source by SpaceX_Devv
+
+local redzlib = loadstring(game:HttpGet("https://raw.githubusercontent.com/daucobonhi/UiRedzV5/refs/heads/main/DemoUi.lua"))()
+local Window = redzlib:MakeWindow({
+    Title = "Mewowow Hub ",
+    SubTitle = "by Miau",
+    SaveFolder = "Meeewau.json"
+})
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ControlGUI"
+ScreenGui.Parent = game.CoreGui
+
+local ImageButton = Instance.new("ImageButton")
+ImageButton.Size = UDim2.new(0, 50, 0, 50)
+ImageButton.Position = UDim2.new(0.15, 0, 0.15, 0)
+ImageButton.Image = "rbxassetid://131151731604309"
+ImageButton.BackgroundTransparency = 1
+ImageButton.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0.5, 0)
+UICorner.Parent = ImageButton
+
+local UIStroke = Instance.new("UIStroke", ImageButton)
+UIStroke.Thickness = 2
+UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+UIStroke.Color = Color3.fromRGB(255, 182, 193)
+
+local Dragging = false
+local DragInput
+local DragStart
+local StartPosition
+
+local function UpdateDrag(Input)
+    local Delta = Input.Position - DragStart
+    ImageButton.Position = UDim2.new(
+        StartPosition.X.Scale,
+        StartPosition.X.Offset + Delta.X,
+        StartPosition.Y.Scale,
+        StartPosition.Y.Offset + Delta.Y
+    )
+end
+
+ImageButton.InputBegan:Connect(function(Input)
+    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+        Dragging = true
+        DragStart = Input.Position
+        StartPosition = ImageButton.Position
+        
+        Input.Changed:Connect(function()
+            if Input.UserInputState == Enum.UserInputState.End then
+                Dragging = false
+            end
+        end)
+    end
+end)
+
+ImageButton.InputChanged:Connect(function(Input)
+    if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
+        DragInput = Input
+    end
+end)
+
+game:GetService("UserInputService").InputChanged:Connect(function(Input)
+    if Dragging and Input == DragInput then
+        UpdateDrag(Input)
+    end
+end)
+
+local IsOpen = true
+ImageButton.MouseButton1Click:Connect(function()
+    IsOpen = not IsOpen
+    if IsOpen then
+        Window:Minimize(false)
+    else
+        Window:Minimize(true)
+    end
+end)
+
+local Tabs = {
+    Info = Window:MakeTab({ Title = "Tab Infomation", Icon = "Info" }),
+    Main = Window:MakeTab({ Title = "Tab Farming", Icon = "home" }),
+	 Map = Window:MakeTab({ Title = "Tab Teleporting", Icon = "map" }),
+Misc = Window:MakeTab({ Title = "Tab Misc", Icon = "cloud" })
+}
+
+Tabs.Info:AddSection({
+    "Infomation - Status"
+})
+Tabs.Info:AddDiscordInvite({
+    ["Name"] = "Script Support :",
+    ["Description"] = " + 1 Speed Keyboard Escape.",
+    ["Logo"] = "rbxassetid://131151731604309",
+    ["Invite"] = "Https://Discord.gg/Mewow-Chan"
+})
+Tabs.Info:AddDiscordInvite({
+    ["Name"] = "Latest Update : 18 / 6 / 2026",
+    ["Description"] = "",
+    ["Logo"] = "rbxassetid://131151731604309",
+    ["Invite"] = "Https://Discord.gg/Mewow-Chan"
+})
+
+local SpeedEnabled = false
+local JumpEnabled = false
+local FlyEnabled = false
+local NoclipEnabled = false
+local AntiAFKEnabled = false
+
+local FlyBV, FlyBG, FlyConn
+local LocalPlayer = game:GetService("Players").LocalPlayer
+local Camera = workspace.CurrentCamera
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+Tabs.Main:AddSection({
+    "Speed & Jump Power"
+})
+
+local function ShowCenterNotification(Title, Text, Duration)
+    Duration = Duration or 5
+    
+    local ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "CenterNotification"
+    ScreenGui.Parent = game:GetService("CoreGui")
+    ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    
+    local Frame = Instance.new("Frame")
+    Frame.Size = UDim2.new(0, 400, 0, 150)
+    Frame.Position = UDim2.new(0.5, -200, 0.5, -75)
+    Frame.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    Frame.BackgroundTransparency = 0
+    Frame.BorderSizePixel = 0
+    Frame.Parent = ScreenGui
+    
+    local UICorner = Instance.new("UICorner")
+    UICorner.CornerRadius = UDim.new(0, 10)
+    UICorner.Parent = Frame
+    
+    local UIStroke = Instance.new("UIStroke")
+    UIStroke.Thickness = 2
+    UIStroke.Color = Color3.fromRGB(255, 182, 193)
+    UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    UIStroke.Parent = Frame
+    
+    local TitleLabel = Instance.new("TextLabel")
+    TitleLabel.Size = UDim2.new(1, 0, 0, 40)
+    TitleLabel.Position = UDim2.new(0, 0, 0, 5)
+    TitleLabel.BackgroundTransparency = 1
+    TitleLabel.Text = Title or "Notification"
+    TitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    TitleLabel.TextSize = 20
+    TitleLabel.Font = Enum.Font.GothamBold
+    TitleLabel.TextXAlignment = Enum.TextXAlignment.Center
+    TitleLabel.Parent = Frame
+    
+    local ContentLabel = Instance.new("TextLabel")
+    ContentLabel.Size = UDim2.new(1, -20, 0, 60)
+    ContentLabel.Position = UDim2.new(0, 10, 0, 45)
+    ContentLabel.BackgroundTransparency = 1
+    ContentLabel.Text = Text or ""
+    ContentLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+    ContentLabel.TextSize = 16
+    ContentLabel.Font = Enum.Font.Gotham
+    ContentLabel.TextXAlignment = Enum.TextXAlignment.Center
+    ContentLabel.TextYAlignment = Enum.TextYAlignment.Top
+    ContentLabel.TextWrapped = true
+    ContentLabel.Parent = Frame
+    
+    local OkButton = Instance.new("TextButton")
+    OkButton.Size = UDim2.new(0, 80, 0, 30)
+    OkButton.Position = UDim2.new(0.5, -40, 1, -40)
+    OkButton.BackgroundColor3 = Color3.fromRGB(255, 182, 193)
+    OkButton.BackgroundTransparency = 0
+    OkButton.BorderSizePixel = 0
+    OkButton.Text = "OK"
+    OkButton.TextColor3 = Color3.fromRGB(0, 0, 0)
+    OkButton.TextSize = 16
+    OkButton.Font = Enum.Font.GothamBold
+    OkButton.Parent = Frame
+    
+    local OkCorner = Instance.new("UICorner")
+    OkCorner.CornerRadius = UDim.new(0, 5)
+    OkCorner.Parent = OkButton
+    game:GetService("Debris"):AddItem(ScreenGui, Duration)
+    OkButton.MouseButton1Click:Connect(function()
+        ScreenGui:Destroy()
+    end)
+end
+
+Tabs.Main:AddButton({
+    ["Name"] = "How To Use Speed",
+    ["Callback"] = function()
+        ShowCenterNotification(
+            "Speed Guide",
+            "U need set default game speed == 1 & Set speed in toggle to you want.Avoid Error.",
+            5 
+        )
+    end
+})
+
+Tabs.Main:AddButton({
+    ["Name"] = "How To Fix Bug",
+    ["Callback"] = function()
+        ShowCenterNotification(
+            "Speed Guide",
+            "If u Level speed Up - Current speed can Error.U should follow [HowToUseSpeed]",
+            5 
+        )
+    end
+})
+
+Tabs.Main:AddToggle({
+    ["Name"] = "Start SpeedPower",
+    ["Default"] = false,
+    ["Callback"] = function(Value)
+        SpeedEnabled = Value
+        local char = LocalPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            if Value then
+                hum.WalkSpeed = CurrentSpeed
+            else
+                hum.WalkSpeed = 16
+            end
+        end
+    end
+})
+
+Tabs.Main:AddSlider({
+    ["Name"] = "Input Speed",
+    ["Min"] = 16,
+    ["Max"] = 1000,
+    ["Default"] = 16,
+    ["Callback"] = function(Value)
+        CurrentSpeed = Value
+        if SpeedEnabled then
+            local char = LocalPlayer.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if hum then
+                hum.WalkSpeed = Value
+            end
+        end
+    end
+})
+
+Tabs.Main:AddToggle({
+    ["Name"] = "Start JumpPower",
+    ["Default"] = false,
+    ["Callback"] = function(Value)
+        JumpEnabled = Value
+        local char = LocalPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            if Value then
+                hum.UseJumpPower = true
+                hum.JumpPower = CurrentJump
+            else
+                hum.JumpPower = 50
+            end
+        end
+    end
+})
+
+Tabs.Main:AddSlider({
+    ["Name"] = "Input Jump",
+    ["Min"] = 50,
+    ["Max"] = 500,
+    ["Default"] = 50,
+    ["Callback"] = function(Value)
+        CurrentJump = Value
+        if JumpEnabled then
+            local char = LocalPlayer.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if hum then
+                hum.UseJumpPower = true
+                hum.JumpPower = Value
+            end
+        end
+    end
+})
+
+local function StartFly()
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    
+    if not root or not hum then return end
+    
+    if FlyBV then FlyBV:Destroy() end
+    if FlyBG then FlyBG:Destroy() end
+    if FlyConn then FlyConn:Disconnect() end
+    
+    hum.PlatformStand = true
+    
+    FlyBG = Instance.new("BodyGyro")
+    FlyBG.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+    FlyBG.P = 5e4
+    FlyBG.CFrame = root.CFrame
+    FlyBG.Parent = root
+    
+    FlyBV = Instance.new("BodyVelocity")
+    FlyBV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+    FlyBV.Velocity = Vector3.zero
+    FlyBV.Parent = root
+    
+    FlyConn = RunService.RenderStepped:Connect(function()
+        if not FlyEnabled then return end
+        local cam = Camera.CFrame
+        local spd = CurrentFlySpeed
+        local vel = Vector3.zero
+        
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+            vel = vel + cam.LookVector * spd
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+            vel = vel - cam.LookVector * spd
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+            vel = vel - cam.RightVector * spd
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+            vel = vel + cam.RightVector * spd
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+            vel = vel + Vector3.yAxis * spd
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+            vel = vel - Vector3.yAxis * spd
+        end
+        
+        FlyBV.Velocity = vel
+        FlyBG.CFrame = cam
+    end)
+end
+
+local function StopFly()
+    if FlyConn then FlyConn:Disconnect(); FlyConn = nil end
+    if FlyBV then FlyBV:Destroy(); FlyBV = nil end
+    if FlyBG then FlyBG:Destroy(); FlyBG = nil end
+    
+    local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.PlatformStand = false
+        hum:ChangeState(Enum.HumanoidStateType.Running)
+    end
+end
+
+Tabs.Main:AddSection({
+    "Flying"
+})
+Tabs.Main:AddToggle({
+    ["Name"] = "Start Fly",
+    ["Default"] = false,
+    ["Callback"] = function(Value)
+        FlyEnabled = Value
+        if Value then
+            StartFly()
+        else
+            StopFly()
+        end
+    end
+})
+
+Tabs.Main:AddSlider({
+    ["Name"] = "Fly Speed",
+    ["Min"] = 10,
+    ["Max"] = 2000,
+    ["Default"] = 300,
+    ["Callback"] = function(Value)
+        CurrentFlySpeed = Value
+    end
+})
+
+Tabs.Misc:AddSection({
+    "Misc"
+})
+Tabs.Misc:AddToggle({
+    ["Name"] = "Noclip",
+    ["Default"] = false,
+    ["Callback"] = function(Value)
+        NoclipEnabled = Value
+    end
+})
+
+Tabs.Misc:AddToggle({
+    ["Name"] = "Anti AFK",
+    ["Default"] = false,
+    ["Callback"] = function(Value)
+        AntiAFKEnabled = Value
+        if Value then
+            local vu = game:GetService("VirtualUser")
+            LocalPlayer.Idled:Connect(function()
+                if AntiAFKEnabled then
+                    vu:Button2Down(Vector2.new(0, 0), Camera.CFrame)
+                    task.wait(1)
+                    vu:Button2Up(Vector2.new(0, 0), Camera.CFrame)
+                end
+            end)
+        end
+    end
+})
+
+RunService.Stepped:Connect(function()
+    local char = LocalPlayer.Character
+    if not char then return end
+    
+    if NoclipEnabled then
+        for _, part in pairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end
+end)
+
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(1)
+    if FlyEnabled then
+        StartFly()
+    end
+    if SpeedEnabled then
+        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum.WalkSpeed = CurrentSpeed
+        end
+    end
+    if JumpEnabled then
+        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum.UseJumpPower = true
+            hum.JumpPower = CurrentJump
+        end
+    end
+end)
+
+
+Tabs.Map:AddSection({
+    "World1 - Starter Map"
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "SpeedFarming",
+    ["Callback"] = function()
+        local Player = game:GetService("Players").LocalPlayer
+        local Char = Player.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        
+        if Root then
+            Root.CFrame = CFrame.new(18.9923, 11.3560, -40.0665)
+            
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "You have been teleported to location",
+                Duration = 2
+            })
+        else
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Error!",
+                Text = "Character not found",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 1",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(2.0586, 9.0820, 285.8939)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 1",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 2",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(-0.4949, 9.0820, 508.7779)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 2",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 3",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(0.4645, 77.3709, 774.5604)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 3",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 4",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(1.5017, 77.3709, 1111.1570)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 4",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 5",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(1.2620, 79.9601, 1411.8811)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 5",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 6",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(-539.0372, 54.4414, 1466.4443)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 6",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 7",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(-1000.5377, 55.1462, 1465.0638)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 7",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 8",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(-1125.8191, 297.6353, 1468.1379)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 8",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 9",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(-2966.1733, 300.1294, 1464.4688)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 9",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 10",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(-3952.6660, 298.0906, 1465.4022)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 10",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 11",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(-4368.3374, 469.0107, 1512.4218)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 11",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 12",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(-5342.9375, 468.6107, 1457.1217)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 12",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 13",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(-6809.9375, 519.6107, 1469.1217)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 13",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "Location 14",
+    ["Callback"] = function()
+        local Char = game:GetService("Players").LocalPlayer.Character
+        local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+        if Root then
+            Root.CFrame = CFrame.new(-8353.0488, 519.6107, 1483.1217)
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Teleported!",
+                Text = "Moved to Location 14",
+                Duration = 2
+            })
+        end
+    end
+})
+
+Tabs.Map:AddButton({
+    ["Name"] = "More Location & World2 Soon",
+    ["Callback"] = function()
+end
+})
